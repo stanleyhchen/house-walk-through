@@ -265,6 +265,21 @@
 "blur": 0.45,
 "grain": "z"
 },
+"waly": {
+"tex": "walnut.jpg",
+"m": [
+1.2,
+0.6
+],
+"color": [
+0.66,
+0.63,
+0.62
+],
+"spec": 0.035,
+"blur": 0.45,
+"grain": "y"
+},
 "decky": {
 "tex": "deck.jpg",
 "m": [
