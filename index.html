@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<title>House walk-through</title>
+<meta name="claude:search" content="A 3D walk-through of a two-storey house, with two plan versions to compare. Walk through the rooms and the stairs, switch between Plan 01 and Plan 02 on the same spot, or look at the whole house from outside.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:,">
+<meta name="color-scheme" content="light">
+<style>
+:root {
+  color-scheme: light;
+  --paper: rgba(255, 255, 255, .93);
+  --line: rgba(31, 39, 36, .16);
+  --ink: #1f2724;
+  --soft: #55615c;
+  --accent: #2f6f62;
+  --wash: #e4eeeb;
+  --edge: max(12px, env(safe-area-inset-left));
+  --edge-r: max(12px, env(safe-area-inset-right));
+  --top: max(12px, env(safe-area-inset-top));
+  --bottom: max(12px, env(safe-area-inset-bottom));
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+body {
+  background: #e8edeb; color: var(--ink);
+  font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+}
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; cursor: grab; }
+#view.dragging { cursor: grabbing; }
+#view.floor { cursor: pointer; }
+#view:focus-visible { box-shadow: inset 0 0 0 3px var(--accent); }
+#fade { position: fixed; inset: 0; background: #eef2f0; opacity: 0; pointer-events: none; transition: opacity 150ms ease; }
+#fade.on { opacity: 1; }
+
+/* Panels: one white sheet with a hairline edge */
+.sheet { background: var(--paper); border: 1px solid var(--line); border-radius: 6px; }
+button {
+  font: inherit; color: inherit; background: none; border: 0; margin: 0; padding: 0 14px;
+  min-height: 44px; min-width: 44px; border-radius: 5px; cursor: pointer; touch-action: manipulation; white-space: nowrap;
+}
+button:hover { background: rgba(47, 111, 98, .09); }
+button:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+button[aria-pressed="true"]:focus-visible { outline-color: #fff; outline-offset: -5px; outline-width: 2px; }
+button[aria-expanded="true"]:not(#mapBtn) { background: var(--wash); }
+button[aria-busy="true"] { color: var(--soft); }
+
+#bar {
+  position: fixed; top: var(--top); left: var(--edge); right: var(--edge-r);
+  display: flex; gap: 10px; align-items: flex-start; pointer-events: none;
+}
+#bar > * { pointer-events: auto; }
+#bar h1 { margin: 0; padding: 0 14px; font-size: 15px; font-weight: 600; line-height: 44px; }
+.seg, .tools { display: flex; }
+.tools { margin-left: auto; }
+.seg button { font-variant-numeric: tabular-nums; }
+
+#rooms {
+  position: fixed; right: var(--edge-r); top: calc(var(--top) + 54px); width: 280px;
+  max-height: calc(100% - var(--top) - var(--bottom) - 270px); overflow: auto; overscroll-behavior: contain; padding: 6px;
+}
+#rooms h2 { margin: 0; padding: 10px 10px 4px; font-size: 13px; font-weight: 600; color: var(--soft); }
+#rooms button { display: block; width: 100%; text-align: left; padding: 9px 10px; white-space: normal; line-height: 1.3; }
+#rooms button[aria-current="true"] { box-shadow: inset 3px 0 0 var(--accent); background: var(--wash); border-radius: 0 5px 5px 0; }
+
+#map { position: fixed; right: var(--edge-r); bottom: var(--bottom); width: 372px; max-width: calc(100vw - 24px); overflow: hidden; }
+#mapBtn { display: flex; align-items: center; justify-content: space-between; width: 100%; font-weight: 600; font-size: 14px; border-radius: 0; }
+#mapBtn svg { transition: transform 150ms; }
+#mapBtn[aria-expanded="false"] svg { transform: rotate(180deg); }
+#mapBox { border-top: 1px solid var(--line); }
+#mapCanvas { display: block; width: 100%; height: 164px; cursor: pointer; touch-action: manipulation; }
+#map.shut { width: auto; }
+#map.shut #mapBtn { gap: 12px; }
+
+#floors { position: fixed; left: 50%; bottom: var(--bottom); transform: translateX(-50%); }
+
+#help { position: fixed; left: var(--edge); bottom: var(--bottom); max-width: 430px; margin: 0; padding: 12px 16px; transition: opacity 500ms; }
+#help.gone { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity 500ms, visibility 0s 500ms; }
+#help p { margin: 0; }
+#help p + p { margin-top: 3px; color: var(--soft); }
+.touch .mouse-only, body:not(.touch) .touch-only { display: none !important; }
+
+#note {
+  position: fixed; left: 50%; top: calc(var(--top) + 56px); transform: translateX(-50%); margin: 0; padding: 10px 16px;
+  max-width: calc(100vw - 24px); transition: opacity 250ms; opacity: 1;
+}
+#note.gone { opacity: 0; visibility: hidden; transition: opacity 250ms, visibility 0s 250ms; }
+
+#dot { position: fixed; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: #fff; border: 1px solid rgba(31, 39, 36, .7); pointer-events: none; }
+
+#stick {
+  position: fixed; left: calc(var(--edge) + 8px); bottom: calc(var(--bottom) + 10px); width: 116px; height: 116px; border-radius: 50%;
+  background: rgba(255, 255, 255, .5); border: 1px solid rgba(31, 39, 36, .25); touch-action: none;
+}
+#knob { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px; border-radius: 50%; background: #fff; border: 1px solid rgba(31, 39, 36, .3); }
+
+#loader { position: fixed; inset: 0; display: grid; place-items: center; background: #e8edeb; transition: opacity 400ms; padding: 24px; }
+#loader.gone { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity 400ms, visibility 0s 400ms; }
+#loader div { width: min(340px, 100%); }
+#loader strong { font-size: 20px; font-weight: 600; }
+#loader p { margin: 6px 0 14px; color: var(--soft); font-variant-numeric: tabular-nums; }
+#loader progress { display: block; width: 100%; height: 4px; border: 0; border-radius: 2px; overflow: hidden; background: rgba(31, 39, 36, .14); -webkit-appearance: none; appearance: none; }
+#loader progress::-webkit-progress-bar { background: rgba(31, 39, 36, .14); }
+#loader progress::-webkit-progress-value { background: var(--accent); }
+#loader progress::-moz-progress-bar { background: var(--accent); }
+#loader button { background: var(--accent); color: #fff; }
+
+@media (max-width: 760px) {
+  #bar { flex-wrap: wrap; gap: 8px; }
+  #bar h1 { display: none; }
+  #bar .seg { flex: 1 1 0; }
+  #bar .seg button { flex: 1 1 0; padding: 0 4px; }
+  #rooms { left: var(--edge); width: auto; top: calc(var(--top) + 108px); max-height: calc(100% - var(--top) - 260px); }
+  #map { bottom: auto; top: calc(var(--top) + 54px); right: auto; left: var(--edge); width: calc(100vw - 24px); }
+  #map.shut { width: auto; }
+  #help { bottom: calc(var(--bottom) + 140px); right: var(--edge-r); max-width: none; }
+  .touch #floors { bottom: var(--bottom); }
+  #note { top: calc(var(--top) + 108px); width: max-content; }
+  #floors button { padding: 0 11px; }
+}
+@media (max-width: 760px) and (min-width: 0px) {
+  /* The map header shares the second row with the tools */
+  #map:not(.shut) { top: calc(var(--top) + 108px); }
+}
+@media (min-width: 761px) { #floors { left: var(--edge); top: calc(var(--top) + 54px); bottom: auto; transform: none; } }
+@media (max-width: 1100px) and (min-width: 761px) { #bar h1 { display: none; } #map { width: 312px; } #mapCanvas { height: 138px; } #help { max-width: 340px; } }
+@media (max-height: 520px) { #mapCanvas { height: 120px; } #map { width: 272px; } #help { max-width: 340px; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 1ms !important; } }
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="3D view of the house. Drag to look around. Use the arrow keys to walk."></canvas>
+<div id="fade"></div>
+<div id="dot" hidden></div>
+
+<header id="bar">
+  <h1 class="sheet">House plans</h1>
+  <div class="seg sheet" role="group" aria-label="Plan">
+    <button type="button" data-plan="01" aria-pressed="true">Plan 01</button>
+    <button type="button" data-plan="02" aria-pressed="false">Plan 02</button>
+  </div>
+  <div class="seg sheet" role="group" aria-label="View">
+    <button type="button" data-mode="walk" aria-pressed="true">Walk</button>
+    <button type="button" data-mode="overview" aria-pressed="false">Overview</button>
+  </div>
+  <div class="tools sheet">
+    <button type="button" id="lookBtn" class="mouse-only" aria-pressed="false" aria-label="Mouse look: move the mouse to look around, Esc to stop">Mouse look</button>
+    <button type="button" id="roomsBtn" aria-expanded="false" aria-controls="rooms">Rooms</button>
+    <button type="button" id="helpBtn" aria-expanded="true" aria-controls="help" aria-label="Show or hide the controls">?</button>
+  </div>
+</header>
+
+<nav id="rooms" class="sheet" aria-label="Rooms" hidden></nav>
+
+<section id="map" class="sheet" aria-label="Floor map">
+  <button type="button" id="mapBtn" aria-expanded="true" aria-controls="mapBox">
+    <span id="mapName">Ground floor</span>
+    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5 7 9.5 11.5 5"/></svg>
+  </button>
+  <div id="mapBox"><canvas id="mapCanvas" role="img" aria-label="Floor map with your position. Click a spot to go there."></canvas></div>
+</section>
+
+<div id="floors" class="seg sheet" role="group" aria-label="Show" hidden>
+  <button type="button" data-floor="g" aria-pressed="false">Ground floor</button>
+  <button type="button" data-floor="f" aria-pressed="false">First floor</button>
+  <button type="button" data-floor="all" aria-pressed="true">Whole house</button>
+</div>
+
+<div id="stick" class="touch-only" aria-hidden="true"><div id="knob"></div></div>
+
+<div id="help" class="sheet">
+  <p class="walk-help mouse-only">Drag to look around. Click the floor to walk there.</p>
+  <p class="walk-help mouse-only">Or walk with W A S D or the arrow keys. Hold Shift to go faster, Q and E turn, P changes the plan.</p>
+  <p class="walk-help touch-only">Drag to look around. Tap the floor to walk there, or use the round stick.</p>
+  <p class="over-help mouse-only" hidden>Drag to turn the house. Scroll to zoom, right-drag to move it.</p>
+  <p class="over-help touch-only" hidden>Drag to turn the house. Pinch to zoom, use two fingers to move it.</p>
+</div>
+<p id="note" class="sheet gone" role="status"></p>
+
+<div id="loader"><div>
+  <strong>House walk-through</strong>
+  <p id="loadText">Loading</p>
+  <progress id="loadBar" max="1" value="0" aria-label="Loading"></progress>
+  <button type="button" id="retry" hidden>Try again</button>
+</div></div>
+
+<script type="module" src="viewer.min.js"></script>
+</body>
+</html>
