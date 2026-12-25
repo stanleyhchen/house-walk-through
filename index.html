@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en-AU">
+<html lang="en-AU" data-hours="night" data-version="25121827">
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex, nofollow">
@@ -148,6 +148,11 @@ button[aria-busy="true"] { color: var(--soft); }
     <button type="button" data-mode="walk" aria-pressed="true">Walk</button>
     <button type="button" data-mode="overview" aria-pressed="false">Overview</button>
   </div>
+  <div class="seg sheet" id="hours" role="group" aria-label="Time of day" hidden>
+    <button type="button" data-hour="day" aria-pressed="true">Morning</button>
+    <button type="button" data-hour="pm" aria-pressed="false">Afternoon</button>
+    <button type="button" data-hour="night" aria-pressed="false">Evening</button>
+  </div>
   <div class="tools sheet">
     <button type="button" id="lookBtn" class="mouse-only" aria-pressed="false" aria-label="Mouse look: move the mouse to look around, Esc to stop">Mouse look</button>
     <button type="button" id="roomsBtn" aria-expanded="false" aria-controls="rooms">Rooms</button>
@@ -189,6 +194,6 @@ button[aria-busy="true"] { color: var(--soft); }
   <button type="button" id="retry" hidden>Try again</button>
 </div></div>
 
-<script type="module" src="viewer.min.js"></script>
+<script type="module" src="viewer.min.js?v=25121827"></script>
 </body>
 </html>
